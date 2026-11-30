@@ -1,0 +1,181 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "wuyh266/simple-agent"
+
+import {
+  "moonbitlang/core/debug",
+  "moonbitlang/core/json",
+}
+
+// Values
+pub async fn chat_complete(Config, Array[ChatMessage]) -> String
+
+pub async fn chat_complete_stream(Config, Array[ChatMessage], on_reasoning~ : async (String) -> Unit, on_content~ : async (String) -> Unit) -> Unit
+
+pub fn config_from_env() -> Config
+
+pub fn evaluate(String) -> Double raise CalcError
+
+pub async fn load_dotenv(path? : String) -> Unit
+
+pub async fn run_agent(Config, Array[ChatMessage], ToolBox, on_event~ : async (AgentEvent) -> Unit) -> String
+
+// Errors
+#derive(@debug.Debug)
+pub suberror CalcError {
+  CalcError(String)
+}
+
+#derive(@debug.Debug)
+pub suberror EmptyChoices
+
+#derive(@debug.Debug)
+pub suberror HttpError {
+  HttpError(Int32, String)
+}
+
+#derive(@debug.Debug)
+pub suberror MaxStepsExceeded
+
+// Types and methods
+pub(all) enum AgentEvent {
+  Reasoning(String)
+  Content(String)
+  ToolCall(String, String)
+  ToolResult(String)
+}
+
+pub struct Calculator {
+}
+pub fn Calculator::new() -> Self
+pub impl Tool for Calculator
+
+#derive(@debug.Debug)
+pub(all) struct ChatMessage {
+  role : String
+  content : String?
+  tool_calls : Array[ToolCall]?
+  tool_call_id : String?
+  reasoning_content : String?
+}
+pub fn ChatMessage::assistant(String, String?) -> Self
+pub fn ChatMessage::assistant_with_tools(String?, String?, Array[ToolCall]) -> Self
+pub fn ChatMessage::tool(String, String) -> Self
+pub fn ChatMessage::user(String) -> Self
+pub impl @json.FromJson for ChatMessage
+pub impl @json.ToJson for ChatMessage
+
+#derive(@debug.Debug, @json.ToJson)
+pub(all) struct ChatRequest {
+  model : String
+  messages : Array[ChatMessage]
+  stream : Bool
+}
+pub fn ChatRequest::to_json(Self) -> @json.Json
+
+#derive(@debug.Debug, @json.FromJson)
+pub struct ChatResponse {
+  choices : Array[Choice]
+}
+
+#derive(@debug.Debug, @json.FromJson)
+pub struct Choice {
+  message : ResponseMessage
+  finish_reason : String?
+}
+
+pub struct Config {
+  base_url : String
+  api_key : String
+  model : String
+}
+
+pub struct FileTool {
+  dir : String
+}
+pub fn FileTool::new(String) -> Self
+pub impl Tool for FileTool
+
+#derive(@debug.Debug, @json.FromJson, @json.ToJson)
+pub(all) struct FunctionCall {
+  name : String
+  arguments : String
+}
+
+pub struct LineEditor {
+  chars : Array[Char]
+}
+pub fn LineEditor::backspace(Self) -> Bool
+pub fn LineEditor::clear(Self) -> Unit
+pub fn LineEditor::content(Self) -> String
+pub fn LineEditor::is_empty(Self) -> Bool
+pub fn LineEditor::new() -> Self
+pub fn LineEditor::push(Self, Char) -> Unit
+
+#derive(@debug.Debug)
+pub struct ResponseMessage {
+  role : String?
+  content : String?
+  reasoning_content : String?
+  tool_calls : Array[ToolCall]?
+}
+pub impl @json.FromJson for ResponseMessage
+
+#derive(@debug.Debug)
+pub struct StreamChoice {
+  delta : StreamDelta
+  finish_reason : String?
+}
+pub impl @json.FromJson for StreamChoice
+
+#derive(@debug.Debug, @json.FromJson)
+pub struct StreamChunk {
+  choices : Array[StreamChoice]
+}
+
+#derive(@debug.Debug)
+pub struct StreamDelta {
+  content : String?
+  reasoning_content : String?
+  tool_calls : Array[StreamToolCall]?
+}
+pub impl @json.FromJson for StreamDelta
+
+#derive(@debug.Debug)
+pub struct StreamFunctionCall {
+  name : String?
+  arguments : String?
+}
+pub impl @json.FromJson for StreamFunctionCall
+
+#derive(@debug.Debug)
+pub struct StreamToolCall {
+  index : Int32
+  id : String?
+  function : StreamFunctionCall?
+}
+pub impl @json.FromJson for StreamToolCall
+
+pub struct ToolBox {
+  tools : Map[String, &Tool]
+}
+pub fn ToolBox::get(Self, String) -> &Tool?
+pub fn ToolBox::new() -> Self
+pub fn ToolBox::register(Self, &Tool) -> Unit
+pub fn ToolBox::schemas(Self) -> Array[@json.Json]
+
+#derive(@debug.Debug, @json.FromJson)
+pub(all) struct ToolCall {
+  id : String
+  function : FunctionCall
+}
+pub impl @json.ToJson for ToolCall
+
+// Type aliases
+
+// Traits
+pub(open) trait Tool {
+  fn name(Self) -> String
+  fn description(Self) -> String
+  fn parameters(Self) -> @json.Json
+  async fn execute(Self, @json.Json) -> String
+}

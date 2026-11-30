@@ -1,0 +1,18 @@
+{
+  "name": "test",
+  "type": "test-file",
+  "version": 1,
+  "enabled": true,
+  "tags": ["测试", "json", "demo"],
+  "values": {
+    "int": 42,
+    "float": 3.14,
+    "string": "hello",
+    "nullValue": null,
+    "array": [1, 2, 3],
+    "nested": {
+      "key": "value"
+    }
+  },
+  "createdAt": "2024-01-01T00:00:00Z"
+}

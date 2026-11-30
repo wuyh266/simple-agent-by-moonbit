@@ -1,0 +1,21 @@
+import {
+  "moonbitlang/core/json",
+  "moonbitlang/core/env",
+  "moonbitlang/core/debug",
+  "moonbitlang/core/string",
+  "moonbitlang/async/http",
+  "moonbitlang/async/fs",
+}
+
+// 黑盒测试（_test.mbt）以独立包编译，需单独声明依赖
+import {
+  "moonbitlang/core/json",
+  "moonbitlang/async",
+} for "test"
+
+// 白盒测试（_wbtest.mbt）在包内编译
+import {
+  "moonbitlang/core/env",
+  "moonbitlang/async",
+  "moonbitlang/async/fs",
+} for "wbtest"
