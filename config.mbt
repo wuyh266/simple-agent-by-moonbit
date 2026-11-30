@@ -28,7 +28,7 @@ fn env_or(name : String, default : String) -> String {
 ///
 /// 文件格式：每行 `KEY=VALUE`，空行与 `#` 开头的注释会被忽略。
 /// 文件不存在时静默跳过（例如生产环境已通过其他方式设置好环境变量）。
-pub async fn load_dotenv(path? : String = ".env") -> Unit {
+pub async fn load_dotenv(path~ : String = ".env") -> Unit {
   let content = @fs.read_file(path).text() catch { _ => return }
   for line in content.split("\n") {
     let line = line.trim()

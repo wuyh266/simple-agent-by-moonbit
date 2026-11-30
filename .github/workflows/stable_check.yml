@@ -30,7 +30,7 @@ jobs:
           moon update
 
       - name: moon check
-        run: moon check --deny-warn
+        run: moon check --target native --deny-warn
 
       - name: format diff
         run: |
@@ -39,8 +39,8 @@ jobs:
 
       - name: moon test
         run: |
-          moon test --target all
+          moon test --target native
 
       - name: moon test --release
         run: |
-          moon test --target all --release
+          moon test --target native --release

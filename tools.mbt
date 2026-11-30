@@ -5,7 +5,7 @@ pub(open) trait Tool {
   fn name(Self) -> String
   fn description(Self) -> String
   fn parameters(Self) -> Json
-  async fn execute(Self, Json) -> String raise
+  async fn execute(Self, Json) -> String
 }
 
 ///|
