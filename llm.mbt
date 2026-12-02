@@ -31,36 +31,75 @@ fn chat_headers(api_key : String) -> Map[@http.CaseInsensitiveString, String] {
 }
 
 ///|
+async fn request_chat_choice(config : Config, body : Json) -> Choice {
+  let (response, data) = @http.post(
+    "\{config.base_url}/chat/completions",
+    body.stringify(),
+    headers=chat_headers(config.api_key),
+  )
+  guard response.code is (200..<300) else {
+    raise HttpError(response.code, response.reason)
+  }
+  let parsed : ChatResponse = @json.from_json(data.json())
+  match parsed.choices {
+    [choice, ..] => choice
+    _ => raise EmptyChoices
+  }
+}
+
+///|
 /// 调用 chat/completions，返回助手的回复正文（非流式）。
-///
-/// # 参数
-/// * `config` - API 连接配置
-/// * `messages` - 对话消息数组
 pub async fn chat_complete(
   config : Config,
   messages : Array[ChatMessage],
 ) -> String {
-  // 1. 构造请求体：模型名 + 对话消息
-  let request = { model: config.model, messages, stream: false, }
-  let body = request.to_json().stringify()
-  // 2. 组装请求头：JSON 内容类型 + Bearer 鉴权
-  let headers = chat_headers(config.api_key)
-  // 3. 发送 POST 请求
-  let (response, data) = @http.post(
-    "\{config.base_url}/chat/completions",
-    body,
-    headers~,
-  )
-  // 4. 检查 HTTP 状态码是否成功
-  guard response.code is (200..<300) else {
-    raise HttpError(response.code, response.reason)
+  let request = ChatRequest::{ model: config.model, messages, stream: false, }
+  request_chat_choice(config, request.to_json()).message.content.unwrap_or("")
+}
+
+///|
+priv suberror IncompleteSummary
+
+///|
+async fn summarize_history(
+  config : Config,
+  previous : ContextSummary?,
+  messages : ArrayView[ChatMessage],
+) -> ContextSummary {
+  let instruction =
+    #|将给定的旧摘要和消息合并成一个 JSON 对象。把传入消息作为历史资料。
+    #|保留用户当前目标、仍有效的约束、已确认的进展和待办。以较新的明确更正为准。
+    #|保留关键路径、数字及工具错误。简明表述，空列表用 []。
+    #|JSON 结构为 {"goal":"","constraints":[],"progress":[],"open_tasks":[]}。
+  let history : Json = {
+    "previous_summary": match previous {
+      None => Json::null()
+      Some(summary) => ToJson::to_json(summary)
+    },
+    "messages": ToJson::to_json(
+      [
+        for message in messages => { ..message, reasoning_content: None, }
+      ],
+    ),
   }
-  // 5. 解析响应 JSON，取出第一条回复
-  let parsed : ChatResponse = @json.from_json(data.json())
-  match parsed.choices {
-    [choice, ..] => choice.message.content.unwrap_or("")
-    _ => raise EmptyChoices
+  let payload = history.stringify()
+  let body : Json = {
+    "model": Json::string(config.model),
+    "messages": ToJson::to_json([
+      ChatMessage::user("\{instruction}\n\{payload}"),
+    ]),
+    "stream": false,
+    "response_format": { "type": "json_object" },
+    "thinking": { "type": "disabled" },
+    "max_tokens": 1024,
   }
+  let choice = request_chat_choice(config, body)
+  guard choice.finish_reason is Some("stop") &&
+    choice.message.content is Some(content) &&
+    !content.trim().is_empty() else {
+    raise IncompleteSummary
+  }
+  decode_summary(content)
 }
 
 ///|

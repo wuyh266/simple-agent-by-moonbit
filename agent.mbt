@@ -22,8 +22,31 @@ pub async fn run_agent(
   toolbox : ToolBox,
   on_event~ : async (AgentEvent) -> Unit,
 ) -> String {
+  run_agent_with_pending(config, history, history.copy(), toolbox, on_event~)
+}
+
+///|
+/// 在第一条模型请求前压缩已完成的旧对话。
+pub async fn ContextState::run_agent(
+  self : ContextState,
+  config : Config,
+  toolbox : ToolBox,
+  on_event~ : async (AgentEvent) -> Unit,
+) -> String {
+  self.maybe_compact(config)
+  let pending = self.request_messages()
+  run_agent_with_pending(config, self.history, pending, toolbox, on_event~)
+}
+
+///|
+async fn run_agent_with_pending(
+  config : Config,
+  history : Array[ChatMessage],
+  pending : Array[ChatMessage],
+  toolbox : ToolBox,
+  on_event~ : async (AgentEvent) -> Unit,
+) -> String {
   let tools = toolbox.schemas()
-  let pending = history.copy()
   let start = pending.length()
   for _ in 0..<max_tool_steps {
     let message = chat_complete_tool_stream(config, pending, tools, on_event~)

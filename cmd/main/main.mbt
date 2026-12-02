@@ -1,4 +1,8 @@
 ///|
+/// 设为 true 只显示最终回答，设为 false 显示思考、工具调用和流式正文。
+let final_answer_only = true
+
+///|
 async fn main {
   @lib.load_dotenv()
   let config = @lib.config_from_env()
@@ -28,10 +32,10 @@ priv enum StreamOutcome {
 async fn run_chat_loop(tty : @tty.Tty, config : @lib.Config) -> Unit {
   write_terminal(tty, "====这是一个moonbit写的简单的小agent=====\r\n")
   write_terminal(
-    tty, "输入问题后按 Enter 发送，按 Ctrl+C 或 Ctrl+D 退出，回复期间 Ctrl+C 中断本轮\r\n",
+    tty, "输入问题后按 Enter 发送，按 Ctrl+C  退出，回复期间 Ctrl+C 中断本轮\r\n",
   )
   let editor = @lib.LineEditor::new()
-  let history : Array[@lib.ChatMessage] = []
+  let context = @lib.ContextState::new()
   let toolbox = @lib.ToolBox::new()
   toolbox.register(@lib.Calculator::new())
   toolbox.register(@lib.FileTool::new("agent-files"))
@@ -45,9 +49,11 @@ async fn run_chat_loop(tty : @tty.Tty, config : @lib.Config) -> Unit {
         if line.is_empty() {
           continue
         }
-        history.push(@lib.ChatMessage::user(line))
-        write_terminal(tty, "模型正在回复。。。\r\n")
-        match stream_reply(tty, config, history, toolbox) {
+        context.push_user(line)
+        if !final_answer_only {
+          write_terminal(tty, "模型正在回复。。。\r\n")
+        }
+        match stream_reply(tty, config, context, toolbox) {
           Done => write_terminal(tty, "\r\n\r\n")
           Interrupted =>
             write_terminal(
@@ -63,11 +69,11 @@ async fn run_chat_loop(tty : @tty.Tty, config : @lib.Config) -> Unit {
 }
 
 ///|
-/// 从第一条请求到最终回复持续显示事件，并允许 Ctrl+C 取消整轮。
+/// 按显示设置输出本轮回复，并允许 Ctrl+C 取消整轮。
 async fn stream_reply(
   tty : @tty.Tty,
   config : @lib.Config,
-  history : Array[@lib.ChatMessage],
+  context : @lib.ContextState,
   toolbox : @lib.ToolBox,
 ) -> StreamOutcome {
   let default_color = "\u{1b}[39m"
@@ -98,7 +104,8 @@ async fn stream_reply(
   let request : async () -> StreamOutcome = () => {
     let mut new_reply = true
     try {
-      let _ = @lib.run_agent(config, history, toolbox, on_event=event => {
+      let answer = context.run_agent(config, toolbox, on_event=event => {
+        guard !final_answer_only else { return }
         match event {
           Reasoning(text) => write_delta(text, reasoning_color)
           Content(text) => {
@@ -116,6 +123,9 @@ async fn stream_reply(
           }
         }
       })
+      if final_answer_only {
+        write_delta(answer, default_color)
+      }
       Done
     } catch {
       @lib.HttpError(code, reason) => Failed("HTTP \{code} \{reason}")

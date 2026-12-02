@@ -89,6 +89,13 @@ pub struct Config {
   model : String
 }
 
+pub struct ContextState {
+  // private fields
+}
+pub fn ContextState::new() -> Self
+pub fn ContextState::push_user(Self, String) -> Unit
+pub async fn ContextState::run_agent(Self, Config, ToolBox, on_event~ : async (AgentEvent) -> Unit) -> String
+
 pub struct FileTool {
   dir : String
 }
